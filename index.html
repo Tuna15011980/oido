@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oído</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Oído">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#111111">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: herramienta de trabajo, seca y rápida, como una grabadora profesional.
+IDEA: el cuaderno de actas de un secretario: quién dijo qué y cuándo.
+PICTURE: la propia herramienta — zona de subida y la transcripción con hablantes en color.
+COLOUR and TYPE: negro y blanco + un campo menta #b8f5d0; Space Grotesk + Inter.
+LAYOUT: una columna de móvil, barra inferior de navegación, contenido hasta 760px.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f2f2f2);--mute:light-dark(#6b6b6b,#a0a0a0);--line:light-dark(#e6e6e6,#262626);--card:light-dark(#f6f6f6,#181818);--mint:#b8f5d0;--mintInk:#0b3d22;--red:#c4302b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:28px}h2{font-size:22px}h3{font-size:17px}
+header{padding:calc(14px + env(safe-area-inset-top)) 18px 10px;display:flex;align-items:center;gap:10px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+header .logo{width:30px;height:30px;border-radius:8px;background:#111;display:grid;place-items:center}
+main{max-width:760px;margin:0 auto;padding:16px 18px}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{background:none;border:0;color:var(--mute);font:500 13px Inter,sans-serif;padding:10px 0 12px;min-height:56px;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button[aria-current=true]{color:var(--ink)}
+nav svg{width:22px;height:22px}
+button,.btn{font:600 15px Inter,sans-serif;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;min-height:44px;cursor:pointer}
+.primary{background:#111;color:#fff;border-color:#111}
+@media (prefers-color-scheme:dark){.primary{background:var(--mint);color:var(--mintInk);border-color:var(--mint)}}
+.danger{color:var(--red)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #3cbf7a;outline-offset:2px}
+input,select,textarea{font:16px Inter,sans-serif;width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+.drop{background:var(--mint);color:var(--mintInk);border-radius:20px;padding:22px 20px;display:grid;gap:12px}
+.drop h2{font-size:24px}
+.drop p{margin:0;font-size:15px}
+.drop .pick{display:flex;align-items:center;justify-content:center;gap:8px;background:#111;color:#fff;border-radius:14px;min-height:56px;font:600 17px Inter,sans-serif;cursor:pointer}
+.drop input[type=file]{display:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+.list{margin:22px 0 0;padding:0;list-style:none}
+.month{font:600 13px Inter,sans-serif;color:var(--mute);margin:20px 0 6px}
+.item{display:flex;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.item .t{font-weight:600}
+.item .m{font-size:14px;color:var(--mute)}
+.pill{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--card);color:var(--mute);white-space:nowrap}
+.pill.run{background:#fff4c2;color:#5c4a00}.pill.err{background:#ffd9d6;color:#7a1712}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+.speakers{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:0 14px;min-height:40px;font:600 14px Inter,sans-serif;border:0;cursor:pointer}
+.utt{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.utt .who{font:600 14px Inter,sans-serif;border:0;background:none;padding:0;min-height:0;text-align:left;cursor:pointer}
+.utt .ts{justify-self:end;font:500 13px Inter,sans-serif;color:var(--mute);background:none;border:0;padding:0;min-height:0;cursor:pointer;white-space:nowrap}
+.utt .tx{grid-column:1/-1;margin:0}
+.utt.hit{background:light-dark(#effcf4,#10261a);border-radius:10px;padding-inline:8px}
+mark{background:var(--mint);color:var(--mintInk);border-radius:3px;padding:0 2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.bar>*{flex:0 0 auto}
+.res{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.res .m{font-size:13px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute)}
+.card{background:var(--card);border-radius:16px;padding:16px;margin:14px 0}
+dialog{border:0;border-radius:18px;padding:20px;width:min(440px,92vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:90vw;opacity:0;transition:opacity .2s}
+.toast.on{opacity:1}
+audio{width:100%;margin:8px 0}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20"><g fill="#b8f5d0"><rect x="2" y="7" width="2.6" height="6" rx="1.3"/><rect x="6.3" y="4" width="2.6" height="12" rx="1.3"/><rect x="10.6" y="2" width="2.6" height="16" rx="1.3"/><rect x="14.9" y="6" width="2.6" height="8" rx="1.3"/></g></svg></div>
+  <h1 id="htitle">Oído</h1>
+</header>
+
+<main>
+  <!-- INICIO -->
+  <section id="v-home">
+    <div class="drop" id="drop">
+      <h2>Nueva grabación</h2>
+      <p>Graba con Notas de Voz (o cualquier app), guárdala en Archivos y súbela aquí.</p>
+      <label class="pick" for="file"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Elegir audio</label>
+      <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.webm,.mp4">
+      <div id="pending" class="hidden">
+        <div class="row">
+          <div><label for="p-title" style="color:var(--mintInk)">Título</label><input id="p-title"></div>
+          <div><label for="p-date" style="color:var(--mintInk)">Fecha</label><input id="p-date" type="date"></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="primary" id="p-go">Transcribir</button>
+          <button id="p-cancel">Cancelar</button>
+        </div>
+      </div>
+    </div>
+    <div id="nokey" class="card hidden">Falta la clave de AssemblyAI. <button id="gokey" style="margin-top:8px">Ir a Ajustes</button></div>
+    <div id="recs"></div>
+  </section>
+
+  <!-- DETALLE -->
+  <section id="v-rec" class="hidden">
+    <button id="back">← Volver</button>
+    <div style="margin-top:14px"><input id="r-title" aria-label="Título" style="font:700 22px 'Space Grotesk',sans-serif;border:0;padding:0;min-height:0;background:none"></div>
+    <div class="row" style="margin-top:6px"><div><input id="r-date" type="date" aria-label="Fecha"></div><div class="note" id="r-meta"></div></div>
+    <audio id="player" controls class="hidden"></audio>
+    <div id="r-status"></div>
+    <h3 style="margin-top:16px">Hablantes</h3>
+    <p class="note" style="margin:4px 0 0">Toca un hablante para ponerle nombre. Toca el nombre en una frase para corregir solo esa frase.</p>
+    <div class="speakers" id="r-spk"></div>
+    <div class="bar"><button id="r-copy">Copiar transcripción</button><button id="r-retry" class="hidden">Reintentar</button><button id="r-del" class="danger">Borrar</button></div>
+    <div id="r-utt"></div>
+  </section>
+
+  <!-- BUSCAR -->
+  <section id="v-search" class="hidden">
+    <h2>Buscar en el historial</h2>
+    <label for="q">Texto</label><input id="q" type="search" placeholder="¿Alguien dijo…?">
+    <label for="qs">Quién lo dijo</label><select id="qs"></select>
+    <div class="row"><div><label for="qf">Desde</label><input id="qf" type="date"></div><div><label for="qt">Hasta</label><input id="qt" type="date"></div></div>
+    <div class="bar"><button id="qclear">Limpiar</button><button id="qcopy">Copiar resultados para Claude</button></div>
+    <p class="note" id="qcount"></p>
+    <div id="qres"></div>
+  </section>
+
+  <!-- PERSONAS -->
+  <section id="v-people" class="hidden">
+    <h2>Personas</h2>
+    <p class="note">Nombres usados en tus grabaciones. Renombrar aquí cambia el nombre en todas.</p>
+    <div id="plist"></div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="v-set" class="hidden">
+    <h2>Ajustes</h2>
+    <div class="card">
+      <h3>AssemblyAI</h3>
+      <label for="s-key">Clave de API</label><input id="s-key" type="password" autocomplete="off" placeholder="Pega aquí tu clave">
+      <label for="s-srv">Servidor</label>
+      <select id="s-srv"><option value="https://api.assemblyai.com">EE. UU. (por defecto)</option><option value="https://api.eu.assemblyai.com">Unión Europea</option><option value="custom">Personalizado (intermediario)</option></select>
+      <input id="s-url" class="hidden" style="margin-top:8px" placeholder="https://…">
+      <label for="s-lang">Idioma</label>
+      <select id="s-lang"><option value="auto">Detectar automáticamente</option><option value="es">Español</option><option value="en">Inglés</option><option value="ca">Catalán</option><option value="de">Alemán</option><option value="ru">Ruso</option></select>
+      <label for="s-n">Número de hablantes (opcional)</label><input id="s-n" type="number" min="1" max="10" inputmode="numeric" placeholder="Que lo decida AssemblyAI">
+      <div class="bar"><button class="primary" id="s-save">Guardar</button></div>
+      <p class="note">La clave se guarda solo en este dispositivo.</p>
+    </div>
+    <div class="card">
+      <h3>Copia de seguridad</h3>
+      <p class="note">Safari puede borrar datos de webs que no usas. Añade la app a la pantalla de inicio y exporta de vez en cuando.</p>
+      <label><input type="checkbox" id="b-audio" style="width:auto;min-height:0;margin-right:8px">Incluir audio (archivo mucho más grande)</label>
+      <div class="bar"><button id="b-exp">Exportar</button><label class="btn" for="b-imp" style="display:inline-flex;align-items:center">Importar</label><input type="file" id="b-imp" accept=".json,application/json" class="hidden"></div>
+      <div class="bar"><button id="b-claude">Copiar todo el historial para Claude</button></div>
+      <p class="note" id="b-info"></p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-v="home" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Grabaciones</button>
+  <button data-v="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>Buscar</button>
+  <button data-v="people"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>Personas</button>
+  <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Ajustes</button>
+</nav>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlg-form">
+    <h3 id="dlg-h"></h3>
+    <p class="note" id="dlg-p"></p>
+    <div id="dlg-in"><input id="dlg-name" list="names" autocomplete="off"><datalist id="names"></datalist></div>
+    <div class="bar" id="dlg-btns" style="margin-top:16px"></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- utilidades ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const fmtT = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const fmtD = d => d ? new Date(d + 'T12:00').toLocaleDateString('es-ES', {weekday:'short', day:'numeric', month:'short', year:'numeric'}) : '';
+const today = () => new Date().toISOString().slice(0, 10);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const COLORS = [['#b8f5d0','#0b3d22'],['#ffd9a8','#5a3300'],['#cfe0ff','#0c2a66'],['#f7c8e0','#5e1238'],['#e3d5ff','#33196b'],['#fff1a8','#4d4000'],['#c9f0f5','#0c4650'],['#e6e6e6','#333']];
+let toastT;
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); };
+
+/* ---------- ajustes ---------- */
+const ls = { get(k, d) { try { const v = localStorage.getItem('oido.' + k); return v === null ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem('oido.' + k, v); } catch {} } };
+const cfg = () => ({ key: ls.get('key', ''), srv: ls.get('srv', 'https://api.assemblyai.com'), url: ls.get('url', ''), lang: ls.get('lang', 'auto'), n: ls.get('n', '') });
+const base = () => { const c = cfg(); return (c.srv === 'custom' ? c.url : c.srv).replace(/\/+$/, ''); };
+
+/* ---------- base de datos (IndexedDB) ---------- */
+let dbp;
+const db = () => dbp || (dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('oido', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('recs', {keyPath: 'id'}); r.result.createObjectStore('audio'); };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+}));
+const tx = async (store, mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(store, mode); const out = fn(t.objectStore(store)); t.oncomplete = () => res(out instanceof IDBRequest ? out.result : out); t.onerror = () => rej(t.error); }); };
+const putRec = r => tx('recs', 'readwrite', s => s.put(r));
+const getRec = id => tx('recs', 'readonly', s => s.get(id));
+const allRecs = async () => (await tx('recs', 'readonly', s => s.getAll())) || [];
+const delRec = id => Promise.all([tx('recs', 'readwrite', s => s.delete(id)), tx('audio', 'readwrite', s => s.delete(id))]);
+const putAudio = (id, blob) => tx('audio', 'readwrite', s => s.put(blob, id));
+const getAudio = id => tx('audio', 'readonly', s => s.get(id));
+let RECS = [];
+const reload = async () => { RECS = (await allRecs()).sort((a, b) => (b.date + b.created).localeCompare(a.date + a.created)); };
+
+/* ---------- nombres ---------- */
+const spkName = (r, label) => (r.names && r.names[label]) || 'Hablante ' + label;
+const uttName = (r, u) => u.o || spkName(r, u.s);
+const isNamed = (r, label) => !!(r.names && r.names[label]);
+const people = () => { const m = new Map(); for (const r of RECS) for (const u of r.utt || []) { const nm = u.o || (r.names || {})[u.s]; if (!nm) continue; const p = m.get(nm) || {n: 0, recs: new Set()}; p.n++; p.recs.add(r.id); m.set(nm, p); } return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es')); };
+const colorOf = (r, label) => { const labels = [...new Set((r.utt || []).map(u => u.s))].sort(); const i = labels.indexOf(label); return COLORS[(i < 0 ? 7 : i) % COLORS.length]; };
+
+/* ---------- diálogo ---------- */
+const ask = ({title, text = '', value = null, buttons}) => new Promise(res => {
+  const d = $('dlg');
+  $('dlg-h').textContent = title; $('dlg-p').textContent = text;
+  $('dlg-in').classList.toggle('hidden', value === null);
+  $('dlg-name').value = value ?? '';
+  $('names').innerHTML = people().map(([n]) => `<option value="${esc(n)}">`).join('');
+  $('dlg-btns').innerHTML = buttons.map((b, i) => `<button value="${i}" class="${b.cls || ''}">${esc(b.label)}</button>`).join('');
+  d.onclose = () => { const i = d.returnValue === '' ? -1 : +d.returnValue; res({i, value: $('dlg-name').value.trim()}); };
+  d.returnValue = ''; d.showModal();
+  if (value !== null) setTimeout(() => $('dlg-name').focus(), 50);
+});
+
+/* ---------- navegación ---------- */
+let view = 'home', curId = null;
+const show = v => {
+  view = v;
+  for (const s of ['home', 'rec', 'search', 'people', 'set']) $('v-' + s).classList.toggle('hidden', s !== v);
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', String(b.dataset.v === v || (v === 'rec' && b.dataset.v === 'home'))));
+  if (v === 'home') renderHome(); if (v === 'search') renderSearch(); if (v === 'people') renderPeople(); if (v === 'set') renderSet();
+  window.scrollTo(0, 0);
+};
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+/* ---------- inicio ---------- */
+let pendingFile = null;
+const statusPill = r => r.status === 'done' ? '' : r.status === 'error' ? '<span class="pill err">Error</span>' : `<span class="pill run">${r.status === 'uploading' ? 'Subiendo' : 'Transcribiendo'}</span>`;
+const renderHome = () => {
+  $('nokey').classList.toggle('hidden', !!cfg().key);
+  if (!RECS.length) { $('recs').innerHTML = '<p class="empty">Aún no hay grabaciones.</p>'; return; }
+  let html = '', month = '';
+  for (const r of RECS) {
+    const m = new Date(r.date + 'T12:00').toLocaleDateString('es-ES', {month: 'long', year: 'numeric'});
+    if (m !== month) { html += `<div class="month">${esc(m.charAt(0).toUpperCase() + m.slice(1))}</div>`; month = m; }
+    const spk = [...new Set((r.utt || []).map(u => uttName(r, u)))];
+    html += `<div class="item" data-id="${esc(r.id)}"><div style="flex:1"><div class="t">${esc(r.title)}</div><div class="m">${esc(fmtD(r.date))}${r.duration ? ' · ' + esc(fmtT(r.duration * 1000)) : ''}${spk.length ? ' · ' + esc(spk.join(', ')) : ''}</div></div>${statusPill(r)}</div>`;
+  }
+  $('recs').innerHTML = html;
+};
+$('recs').onclick = e => { const it = e.target.closest('.item'); if (it) openRec(it.dataset.id); };
+$('gokey').onclick = () => show('set');
+$('file').onchange = () => {
+  const f = $('file').files[0]; if (!f) return;
+  pendingFile = f;
+  $('p-title').value = f.name.replace(/\.[^.]+$/, '');
+  $('p-date').value = f.lastModified ? new Date(f.lastModified).toISOString().slice(0, 10) : today();
+  $('pending').classList.remove('hidden');
+};
+$('p-cancel').onclick = () => { pendingFile = null; $('file').value = ''; $('pending').classList.add('hidden'); };
+$('p-go').onclick = async () => {
+  if (!pendingFile) return;
+  if (!cfg().key) { toast('Primero pega tu clave de AssemblyAI en Ajustes'); show('set'); return; }
+  const r = {id: uid(), title: $('p-title').value.trim() || 'Sin título', date: $('p-date').value || today(), created: new Date().toISOString(), status: 'uploading', names: {}, utt: [], size: pendingFile.size};
+  await putAudio(r.id, pendingFile); await putRec(r);
+  const f = pendingFile; pendingFile = null; $('file').value = ''; $('pending').classList.add('hidden');
+  await reload(); renderHome();
+  process(r.id, f);
+};
+
+/* ---------- AssemblyAI ---------- */
+const netErr = e => (e && /load failed|failed to fetch|networkerror/i.test(String(e.message || e))) ? 'No se pudo conectar con AssemblyAI desde el navegador (posible bloqueo CORS o sin conexión).' : String(e.message || e);
+const upload = (file, onProg) => new Promise((res, rej) => {
+  const x = new XMLHttpRequest();
+  x.open('POST', base() + '/v2/upload');
+  x.setRequestHeader('authorization', cfg().key);
+  x.upload.onprogress = e => e.lengthComputable && onProg(e.loaded / e.total);
+  x.onload = () => { try { const j = JSON.parse(x.responseText); x.status < 300 && j.upload_url ? res(j.upload_url) : rej(new Error(j.error || 'Error al subir (' + x.status + ')')); } catch { rej(new Error('Respuesta inesperada al subir (' + x.status + ')')); } };
+  x.onerror = () => rej(new Error('failed to fetch'));
+  x.send(file);
+});
+const api = async (path, opt = {}) => {
+  const r = await fetch(base() + path, {...opt, headers: {authorization: cfg().key, 'content-type': 'application/json'}});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+  return j;
+};
+const progress = {};
+const process = async (id, file) => {
+  const r = await getRec(id); if (!r) return;
+  try {
+    if (!r.tid) {
+      r.status = 'uploading'; await putRec(r);
+      const blob = file || await getAudio(id);
+      const url = await upload(blob, p => { progress[id] = p; if (curId === id) renderStatus(r); });
+      const c = cfg(), body = {audio_url: url, speaker_labels: true};
+      if (c.lang === 'auto') body.language_detection = true; else body.language_code = c.lang;
+      if (+c.n > 0) body.speakers_expected = +c.n;
+      const t = await api('/v2/transcript', {method: 'POST', body: JSON.stringify(body)});
+      r.tid = t.id; r.status = 'processing'; await putRec(r);
+      await refresh(id);
+    }
+    poll(id);
+  } catch (e) { r.status = 'error'; r.error = netErr(e); await putRec(r); await refresh(id); }
+};
+const polling = new Set();
+const poll = async id => {
+  if (polling.has(id)) return; polling.add(id);
+  try {
+    for (;;) {
+      const r = await getRec(id); if (!r || !r.tid) break;
+      const t = await api('/v2/transcript/' + r.tid);
+      if (t.status === 'completed') {
+        r.utt = (t.utterances || []).map(u => ({s: u.speaker, t: u.text, a: u.start, b: u.end}));
+        if (!r.utt.length && t.text) r.utt = [{s: 'A', t: t.text, a: 0, b: 0}];
+        r.duration = t.audio_duration; r.lang = t.language_code; r.status = 'done'; delete r.error;
+        await putRec(r); await refresh(id); toast('Transcripción lista: ' + r.title); break;
+      }
+      if (t.status === 'error') { r.status = 'error'; r.error = t.error || 'Error de AssemblyAI'; await putRec(r); await refresh(id); break; }
+      await new Promise(s => setTimeout(s, 5000));
+    }
+  } catch (e) { const r = await getRec(id); if (r) { r.status = 'error'; r.error = netErr(e); await putRec(r); await refresh(id); } }
+  polling.delete(id);
+};
+const refresh = async id => { await reload(); if (view === 'home') renderHome(); if (view === 'rec' && curId === id) renderRec(); };
+
+/* ---------- detalle ---------- */
+let audioURL = null;
+const openRec = async (id, hitIndex = null) => {
+  curId = id; show('rec');
+  const blob = await getAudio(id).catch(() => null);
+  if (audioURL) URL.revokeObjectURL(audioURL);
+  audioURL = blob ? URL.createObjectURL(blob) : null;
+  $('player').classList.toggle('hidden', !audioURL);
+  if (audioURL) $('player').src = audioURL; else $('player').removeAttribute('src');
+  renderRec(hitIndex);
+};
+const cur = () => RECS.find(r => r.id === curId);
+const renderStatus = r => {
+  const p = progress[r.id];
+  $('r-status').innerHTML = r.status === 'done' ? '' : r.status === 'error'
+    ? `<div class="card" style="color:var(--red)">${esc(r.error || 'Error')}</div>`
+    : `<div class="card">${r.status === 'uploading' ? 'Subiendo audio' + (p ? ' · ' + Math.round(p * 100) + ' %' : '…') : 'Transcribiendo… puede tardar unos minutos. Puedes salir de esta pantalla.'}</div>`;
+  $('r-retry').classList.toggle('hidden', r.status !== 'error');
+};
+const renderRec = (hitIndex = null) => {
+  const r = cur(); if (!r) { show('home'); return; }
+  $('r-title').value = r.title; $('r-date').value = r.date;
+  $('r-meta').textContent = [r.duration ? fmtT(r.duration * 1000) : '', r.lang ? r.lang.toUpperCase() : ''].filter(Boolean).join(' · ');
+  renderStatus(r);
+  const labels = [...new Set((r.utt || []).map(u => u.s))].sort();
+  $('r-spk').innerHTML = labels.map(l => { const [bg, fg] = colorOf(r, l); const n = (r.utt || []).filter(u => u.s === l && !u.o).length; return `<button class="chip" data-l="${esc(l)}" style="background:${bg};color:${fg}">${esc(spkName(r, l))}${isNamed(r, l) ? '' : ' ✎'} <span style="opacity:.6;font-weight:500">${n}</span></button>`; }).join('');
+  $('r-utt').innerHTML = (r.utt || []).map((u, i) => { const [bg, fg] = u.o ? COLORS[7] : colorOf(r, u.s); return `<div class="utt${i === hitIndex ? ' hit' : ''}" id="u${i}"><button class="who" data-i="${i}"><span style="background:${bg};color:${fg};border-radius:99px;padding:2px 10px">${esc(uttName(r, u))}</span></button><button class="ts" data-a="${u.a}">${fmtT(u.a)}</button><p class="tx">${esc(u.t)}</p></div>`; }).join('');
+  if (hitIndex !== null) setTimeout(() => $('u' + hitIndex)?.scrollIntoView({block: 'center'}), 60);
+};
+$('back').onclick = () => show('home');
+$('r-title').onchange = async () => { const r = cur(); r.title = $('r-title').value.trim() || 'Sin título'; await putRec(r); await reload(); };
+$('r-date').onchange = async () => { const r = cur(); r.date = $('r-date').value || r.date; await putRec(r); await reload(); };
+$('r-spk').onclick = async e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const r = cur(), l = b.dataset.l;
+  const first = (r.utt || []).find(u => u.s === l);
+  const {i, value} = await ask({title: 'Nombre del hablante ' + l, text: first ? '«' + first.t.slice(0, 120) + (first.t.length > 120 ? '…' : '') + '»' : '', value: isNamed(r, l) ? r.names[l] : '', buttons: [{label: 'Guardar', cls: 'primary'}, {label: 'Quitar nombre'}, {label: 'Cancelar'}]});
+  if (i === 0 && value) r.names[l] = value; else if (i === 1) delete r.names[l]; else return;
+  await putRec(r); await reload(); renderRec();
+};
+$('r-utt').onclick = async e => {
+  const ts = e.target.closest('.ts');
+  if (ts) { const p = $('player'); if (!audioURL) return; p.currentTime = +ts.dataset.a / 1000; p.play().catch(() => {}); return; }
+  const w = e.target.closest('.who'); if (!w) return;
+  const r = cur(), u = r.utt[+w.dataset.i];
+  const {i, value} = await ask({title: '¿Quién dijo esta frase?', text: '«' + u.t.slice(0, 140) + (u.t.length > 140 ? '…' : '') + '»', value: uttName(r, u).startsWith('Hablante ') ? '' : uttName(r, u), buttons: [{label: 'Solo esta frase', cls: 'primary'}, {label: 'Todo el hablante ' + u.s}, {label: 'Deshacer corrección'}, {label: 'Cancelar'}]});
+  if (i === 0 && value) u.o = value; else if (i === 1 && value) { r.names[u.s] = value; delete u.o; } else if (i === 2) delete u.o; else return;
+  await putRec(r); await reload(); renderRec();
+};
+const recText = r => `# ${r.title} — ${fmtD(r.date)}\n` + (r.utt || []).map(u => `[${fmtT(u.a)}] ${uttName(r, u)}: ${u.t}`).join('\n');
+const copy = async (text, msg) => { try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast('No se pudo copiar'); } };
+$('r-copy').onclick = () => copy(recText(cur()), 'Transcripción copiada');
+$('r-retry').onclick = async () => { const r = cur(); r.status = 'uploading'; delete r.error; r.tid = null; await putRec(r); await reload(); renderRec(); process(r.id); };
+$('r-del').onclick = async () => {
+  const {i} = await ask({title: '¿Borrar esta grabación?', text: 'Se borran el audio y la transcripción de este dispositivo. No se puede deshacer.', buttons: [{label: 'Borrar', cls: 'danger'}, {label: 'Cancelar'}]});
+  if (i !== 0) return; await delRec(curId); await reload(); show('home'); toast('Grabación borrada');
+};
+
+/* ---------- buscar ---------- */
+const results = () => {
+  const q = norm($('q').value.trim()), who = $('qs').value, f = $('qf').value, t = $('qt').value, out = [];
+  if (!q && !who && !f && !t) return out;
+  for (const r of RECS) {
+    if (f && r.date < f) continue; if (t && r.date > t) continue;
+    (r.utt || []).forEach((u, i) => { if (who && uttName(r, u) !== who) return; if (q && !norm(u.t).includes(q)) return; out.push({r, u, i}); });
+  }
+  return out;
+};
+const hl = (text, q) => { if (!q) return esc(text); const n = norm(text), k = norm(q); let out = '', p = 0, j; while ((j = n.indexOf(k, p)) >= 0) { out += esc(text.slice(p, j)) + '<mark>' + esc(text.slice(j, j + k.length)) + '</mark>'; p = j + k.length; } return out + esc(text.slice(p)); };
+const renderSearch = () => {
+  const sel = $('qs').value;
+  $('qs').innerHTML = '<option value="">Cualquiera</option>' + people().map(([n]) => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const res = results(), q = $('q').value.trim();
+  $('qcount').textContent = (q || $('qs').value || $('qf').value || $('qt').value) ? res.length + (res.length === 1 ? ' frase' : ' frases') : 'Escribe algo, elige una persona o un rango de fechas.';
+  $('qres').innerHTML = res.slice(0, 300).map(({r, u, i}) => `<div class="res" data-id="${esc(r.id)}" data-i="${i}"><div class="m">${esc(r.title)} · ${esc(fmtD(r.date))} · ${fmtT(u.a)}</div><div><b>${esc(uttName(r, u))}:</b> ${hl(u.t, q)}</div></div>`).join('') + (res.length > 300 ? '<p class="note">Mostrando 300. Afina la búsqueda.</p>' : '');
+};
+['q', 'qs', 'qf', 'qt'].forEach(id => $(id).addEventListener('input', renderSearch));
+$('qclear').onclick = () => { $('q').value = ''; $('qs').value = ''; $('qf').value = ''; $('qt').value = ''; renderSearch(); };
+$('qres').onclick = e => { const d = e.target.closest('.res'); if (d) openRec(d.dataset.id, +d.dataset.i); };
+$('qcopy').onclick = () => { const res = results(); if (!res.length) return toast('No hay resultados'); copy('Resultados de búsqueda en mis transcripciones:\n' + res.map(({r, u}) => `${r.date} · ${r.title} · [${fmtT(u.a)}] ${uttName(r, u)}: ${u.t}`).join('\n'), res.length + ' frases copiadas'); };
+
+/* ---------- personas ---------- */
+const renderPeople = () => {
+  const ps = people();
+  $('plist').innerHTML = ps.length ? ps.map(([n, p]) => `<div class="item" data-n="${esc(n)}"><div style="flex:1"><div class="t">${esc(n)}</div><div class="m">${p.recs.size} ${p.recs.size === 1 ? 'grabación' : 'grabaciones'} · ${p.n} frases</div></div><span class="pill">Renombrar</span></div>`).join('') : '<p class="empty">Todavía no has nombrado a nadie.</p>';
+};
+$('plist').onclick = async e => {
+  const it = e.target.closest('.item'); if (!it) return;
+  const old = it.dataset.n;
+  const {i, value} = await ask({title: 'Renombrar «' + old + '»', text: 'Se cambia en todas las grabaciones. Si escribes un nombre que ya existe, se fusionan.', value: old, buttons: [{label: 'Renombrar', cls: 'primary'}, {label: 'Ver sus frases'}, {label: 'Cancelar'}]});
+  if (i === 1) { show('search'); $('qs').value = old; renderSearch(); return; }
+  if (i !== 0 || !value || value === old) return;
+  for (const r of RECS) { let ch = false; for (const k in r.names) if (r.names[k] === old) { r.names[k] = value; ch = true; } for (const u of r.utt || []) if (u.o === old) { u.o = value; ch = true; } if (ch) await putRec(r); }
+  await reload(); renderPeople(); toast('Renombrado en todas las grabaciones');
+};
+
+/* ---------- ajustes y copias ---------- */
+const renderSet = async () => {
+  const c = cfg();
+  $('s-key').value = c.key; $('s-srv').value = c.srv; $('s-url').value = c.url; $('s-lang').value = c.lang; $('s-n').value = c.n;
+  $('s-url').classList.toggle('hidden', c.srv !== 'custom');
+  let info = RECS.length + ' grabaciones';
+  try { const e = await navigator.storage.estimate(); info += ' · ' + (e.usage / 1048576).toFixed(1) + ' MB usados'; const p = await navigator.storage.persisted(); info += p ? ' · almacenamiento persistente' : ''; } catch {}
+  $('b-info').textContent = info;
+};
+$('s-srv').onchange = () => $('s-url').classList.toggle('hidden', $('s-srv').value !== 'custom');
+$('s-save').onclick = () => { ls.set('key', $('s-key').value.trim()); ls.set('srv', $('s-srv').value); ls.set('url', $('s-url').value.trim()); ls.set('lang', $('s-lang').value); ls.set('n', $('s-n').value); toast('Ajustes guardados'); try { navigator.storage.persist(); } catch {} };
+const b64 = blob => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
+$('b-exp').onclick = async () => {
+  toast('Preparando copia…');
+  const out = {app: 'oido', version: 1, exported: new Date().toISOString(), recs: RECS, audio: {}};
+  if ($('b-audio').checked) for (const r of RECS) { const a = await getAudio(r.id).catch(() => null); if (a) out.audio[r.id] = await b64(a); }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(out)], {type: 'application/json'}));
+  const a = document.createElement('a'); a.href = url; a.download = 'oido-copia-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+};
+$('b-imp').onchange = async () => {
+  const f = $('b-imp').files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); if (j.app !== 'oido' || !Array.isArray(j.recs)) throw new Error('No es una copia de Oído');
+    let n = 0;
+    for (const r of j.recs) { if (!r || typeof r.id !== 'string') continue; await putRec(r); n++; const a = j.audio && j.audio[r.id]; if (a) await putAudio(r.id, await (await fetch(a)).blob()); }
+    await reload(); renderSet(); toast(n + ' grabaciones importadas');
+  } catch (e) { toast('Error al importar: ' + e.message); }
+  $('b-imp').value = '';
+};
+$('b-claude').onclick = () => { const done = RECS.filter(r => r.status === 'done'); if (!done.length) return toast('No hay transcripciones'); copy('Este es el historial de mis transcripciones (fecha, título, hablante y texto). Responde a mis preguntas basándote solo en él.\n\n' + done.slice().reverse().map(recText).join('\n\n'), done.length + ' transcripciones copiadas'); };
+
+/* ---------- arranque ---------- */
+(async () => {
+  try { await reload(); } catch (e) { toast('No se pudo abrir el almacenamiento: ' + e.message); }
+  show('home');
+  for (const r of RECS) { if (r.status === 'processing' && r.tid) poll(r.id); else if (r.status === 'uploading') { r.status = 'error'; r.error = 'La subida se interrumpió. Pulsa Reintentar.'; await putRec(r); } }
+  await reload(); if (view === 'home') renderHome();
+})();
+}
+</script>
+</body>
+</html>
