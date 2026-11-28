@@ -75,6 +75,9 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .utt .who{font:600 14px Inter,sans-serif;border:0;background:none;padding:0;min-height:0;text-align:left;cursor:pointer}
 .utt .ts{justify-self:end;font:500 13px Inter,sans-serif;color:var(--mute);background:none;border:0;padding:0;min-height:0;cursor:pointer;white-space:nowrap}
 .utt .tx{grid-column:1/-1;margin:0}
+.utt.sel{background:light-dark(#e6f0ff,#14233d);border-radius:10px;padding-inline:8px;outline:2px solid #4a7fd6}
+.selbar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:#111;color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:4;margin-top:10px}
+.selbar button{min-height:40px}
 .utt.hit{background:light-dark(#effcf4,#10261a);border-radius:10px;padding-inline:8px}
 mark{background:var(--mint);color:var(--mintInk);border-radius:3px;padding:0 2px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
@@ -85,7 +88,7 @@ mark{background:var(--mint);color:var(--mintInk);border-radius:3px;padding:0 2px
 .card{background:var(--card);border-radius:16px;padding:16px;margin:14px 0}
 dialog{border:0;border-radius:18px;padding:20px;width:min(440px,92vw);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
-.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:90vw;opacity:0;transition:opacity .2s}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:90vw;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
 audio{width:100%;margin:8px 0}
 .hidden{display:none!important}
@@ -119,6 +122,10 @@ audio{width:100%;margin:8px 0}
           <div><label for="p-title" style="color:var(--mintInk)">Título</label><input id="p-title"></div>
           <div><label for="p-date" style="color:var(--mintInk)">Fecha</label><input id="p-date" type="date"></div>
         </div>
+        <div class="row">
+          <div><label for="p-n" style="color:var(--mintInk)">Personas que hablan</label><select id="p-n"><option value="">No lo sé (automático)</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+          <div style="align-self:end"><label style="color:var(--mintInk);margin:0 0 12px"><input type="checkbox" id="p-exact" style="width:auto;min-height:0;margin-right:6px">Seguro, número exacto</label></div>
+        </div>
         <div class="row" style="margin-top:12px">
           <button class="primary" id="p-go">Transcribir</button>
           <button id="p-cancel">Cancelar</button>
@@ -141,8 +148,9 @@ audio{width:100%;margin:8px 0}
     <h3 style="margin-top:16px">Hablantes</h3>
     <p class="note" style="margin:4px 0 0">Toca un hablante para ponerle nombre. Toca el nombre en una frase para corregir solo esa frase.</p>
     <div class="speakers" id="r-spk"></div>
-    <div class="bar"><button class="primary" id="r-exp">Exportar a Drive</button><button id="r-copy">Copiar transcripción</button><button id="r-dropaudio" class="hidden">Borrar audio</button><button id="r-retry" class="hidden">Reintentar</button><button id="r-del" class="danger">Borrar</button></div>
+    <div class="bar"><button class="primary" id="r-exp">Exportar a Drive</button><button id="r-copy">Copiar transcripción</button><button id="r-sel">Seleccionar frases</button><button id="r-redo" class="hidden">Volver a transcribir</button><button id="r-dropaudio" class="hidden">Borrar audio</button><button id="r-retry" class="hidden">Reintentar</button><button id="r-del" class="danger">Borrar</button></div>
     <div id="r-utt"></div>
+    <div class="selbar hidden" id="selbar"><span id="sel-n" style="flex:1"></span><button id="sel-as" class="primary" style="background:var(--mint);color:var(--mintInk);border-color:var(--mint)">Asignar a…</button><button id="sel-x">Cancelar</button></div>
   </section>
 
   <!-- BUSCAR -->
@@ -174,9 +182,8 @@ audio{width:100%;margin:8px 0}
       <input id="s-url" class="hidden" style="margin-top:8px" placeholder="https://…">
       <label for="s-lang">Idioma</label>
       <select id="s-lang"><option value="auto">Detectar automáticamente</option><option value="es">Español</option><option value="en">Inglés</option><option value="ca">Catalán</option><option value="de">Alemán</option><option value="ru">Ruso</option></select>
-      <label for="s-n">Número de hablantes (opcional)</label><input id="s-n" type="number" min="1" max="10" inputmode="numeric" placeholder="Que lo decida AssemblyAI">
       <div class="bar"><button class="primary" id="s-save">Guardar</button></div>
-      <p class="note">La clave se guarda solo en este dispositivo. Oído v3.1.</p>
+      <p class="note">La clave se guarda solo en este dispositivo. Oído v3.2.</p>
     </div>
     <div class="card">
       <h3>Exportar a Google Drive</h3>
@@ -316,7 +323,7 @@ $('file').onchange = () => {
 };
 const hhmm = d => { d = new Date(d); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const showPending = (file, title, date, time = '') => { pendingFile = file; pendingTime = time; $('p-title').value = title; $('p-date').value = date; $('pending').classList.remove('hidden'); $('acts').classList.add('hidden'); };
-const hidePending = () => { pendingFile = null; pendingSid = null; $('file').value = ''; $('pending').classList.add('hidden'); $('acts').classList.remove('hidden'); };
+const hidePending = () => { pendingFile = null; pendingSid = null; $('file').value = ''; $('p-n').value = ''; $('p-exact').checked = false; $('pending').classList.add('hidden'); $('acts').classList.remove('hidden'); };
 $('p-cancel').onclick = async () => {
   if (pendingSid) { const {i} = await ask({title: '¿Descartar la grabación?', text: 'El audio grabado se borrará y no se puede recuperar.', buttons: [{label: 'Descartar', cls: 'danger'}, {label: 'Seguir'}]}); if (i !== 0) return; await clearChunks(pendingSid); }
   hidePending();
@@ -324,7 +331,7 @@ $('p-cancel').onclick = async () => {
 $('p-go').onclick = async () => {
   if (!pendingFile) return;
   if (!cfg().key) { toast('Primero pega tu clave de AssemblyAI en Ajustes'); show('set'); return; }
-  const r = {id: uid(), title: $('p-title').value.trim() || 'Sin título', date: $('p-date').value || today(), time: pendingTime, created: new Date().toISOString(), status: 'uploading', names: {}, utt: [], size: pendingFile.size};
+  const r = {id: uid(), title: $('p-title').value.trim() || 'Sin título', date: $('p-date').value || today(), time: pendingTime, spk: $('p-n').value ? {n: +$('p-n').value, exact: $('p-exact').checked} : null, created: new Date().toISOString(), status: 'uploading', names: {}, utt: [], size: pendingFile.size};
   await putAudio(r.id, pendingFile); await putRec(r);
   const f = pendingFile, sid = pendingSid; hidePending(); if (sid) await clearChunks(sid);
   await reload(); renderHome();
@@ -462,11 +469,14 @@ const exportRecs = async list => {
 };
 
 /* ---------- borrar audio tras etiquetar ---------- */
+const COMPOUND = /\s(y|i|e|and)\s|[&+\/,]/i;
+const hasCompound = r => Object.values(r.names || {}).concat((r.utt || []).map(u => u.o).filter(Boolean)).some(n => COMPOUND.test(n));
 const allNamed = r => { const labels = [...new Set((r.utt || []).map(u => u.s))]; return labels.length > 0 && labels.every(l => isNamed(r, l) || r.utt.filter(u => u.s === l).every(u => u.o)); };
 const dropAudio = async (id, quiet) => { await tx('audio', 'readwrite', st => st.delete(id)); const r = await getRec(id); if (r) { r.audioGone = true; await putRec(r); } await reload(); if (!quiet) toast('Audio borrado'); };
 const maybeDropAudio = async id => {
   if (ls.get('drop', '1') !== '1') return;
   const r = await getRec(id); if (!r || r.status !== 'done' || r.audioGone || !allNamed(r)) return;
+  if (hasCompound(r)) { toast('Audio conservado: hay un nombre compuesto, por si quieres volver a transcribir'); return; }
   await dropAudio(id, true); toast('Hablantes etiquetados: audio borrado de «' + r.title + '»');
 };
 
@@ -497,7 +507,7 @@ const process = async (id, file) => {
       const url = await upload(blob, p => { progress[id] = p; if (curId === id) renderStatus(r); });
       const c = cfg(), body = {audio_url: url, speaker_labels: true};
       if (c.lang === 'auto') body.language_detection = true; else body.language_code = c.lang;
-      if (+c.n > 0) body.speakers_expected = +c.n;
+      if (r.spk && r.spk.n > 0) { if (r.spk.exact) body.speakers_expected = r.spk.n; else body.speaker_options = {min_speakers_expected: r.spk.n, max_speakers_expected: r.spk.n + 2}; }
       const t = await api('/v2/transcript', {method: 'POST', body: JSON.stringify(body)});
       r.tid = t.id; r.status = 'processing'; await putRec(r);
       await refresh(id);
@@ -527,9 +537,9 @@ const poll = async id => {
 const refresh = async id => { await reload(); if (view === 'home') renderHome(); if (view === 'rec' && curId === id) renderRec(); };
 
 /* ---------- detalle ---------- */
-let audioURL = null;
+let audioURL = null, selMode = false, sel = new Set();
 const openRec = async (id, hitIndex = null) => {
-  curId = id; show('rec');
+  curId = id; selMode = false; sel = new Set(); show('rec');
   const blob = await getAudio(id).catch(() => null);
   if (audioURL) URL.revokeObjectURL(audioURL);
   audioURL = blob ? URL.createObjectURL(blob) : null;
@@ -552,9 +562,12 @@ const renderRec = (hitIndex = null) => {
   renderStatus(r);
   $('r-exp').classList.toggle('hidden', r.status !== 'done');
   $('r-dropaudio').classList.toggle('hidden', !audioURL);
+  $('r-redo').classList.toggle('hidden', !audioURL || (r.status !== 'done' && r.status !== 'error'));
+  $('r-sel').classList.toggle('hidden', r.status !== 'done'); $('r-sel').textContent = selMode ? 'Terminar selección' : 'Seleccionar frases';
+  $('selbar').classList.toggle('hidden', !selMode); $('sel-n').textContent = sel.size + (sel.size === 1 ? ' frase seleccionada' : ' frases seleccionadas');
   const labels = [...new Set((r.utt || []).map(u => u.s))].sort();
   $('r-spk').innerHTML = labels.map(l => { const [bg, fg] = colorOf(r, l); const n = (r.utt || []).filter(u => u.s === l && !u.o).length; return `<button class="chip" data-l="${esc(l)}" style="background:${bg};color:${fg}">${esc(spkName(r, l))}${isNamed(r, l) ? '' : ' ✎'} <span style="opacity:.6;font-weight:500">${n}</span></button>`; }).join('');
-  $('r-utt').innerHTML = (r.utt || []).map((u, i) => { const [bg, fg] = u.o ? COLORS[7] : colorOf(r, u.s); return `<div class="utt${i === hitIndex ? ' hit' : ''}" id="u${i}"><button class="who" data-i="${i}"><span style="background:${bg};color:${fg};border-radius:99px;padding:2px 10px">${esc(uttName(r, u))}</span></button><button class="ts" data-a="${u.a}">${fmtT(u.a)}</button><p class="tx">${esc(u.t)}</p></div>`; }).join('');
+  $('r-utt').innerHTML = (r.utt || []).map((u, i) => { const [bg, fg] = u.o ? COLORS[7] : colorOf(r, u.s); return `<div class="utt${i === hitIndex ? ' hit' : ''}${sel.has(i) ? ' sel' : ''}" id="u${i}" data-i="${i}"><button class="who" data-i="${i}"><span style="background:${bg};color:${fg};border-radius:99px;padding:2px 10px">${esc(uttName(r, u))}</span></button><button class="ts" data-a="${u.a}">${fmtT(u.a)}</button><p class="tx">${esc(u.t)}</p></div>`; }).join('');
   if (hitIndex !== null) setTimeout(() => $('u' + hitIndex)?.scrollIntoView({block: 'center'}), 60);
 };
 $('back').onclick = () => show('home');
@@ -571,6 +584,7 @@ $('r-spk').onclick = async e => {
 $('r-utt').onclick = async e => {
   const ts = e.target.closest('.ts');
   if (ts) { const p = $('player'); if (!audioURL) return; p.currentTime = +ts.dataset.a / 1000; p.play().catch(() => {}); return; }
+  if (selMode) { const d = e.target.closest('.utt'); if (!d) return; const i = +d.dataset.i; sel.has(i) ? sel.delete(i) : sel.add(i); renderRec(); return; }
   const w = e.target.closest('.who'); if (!w) return;
   const r = cur(), u = r.utt[+w.dataset.i];
   const {i, value} = await ask({title: '¿Quién dijo esta frase?', text: '«' + u.t.slice(0, 140) + (u.t.length > 140 ? '…' : '') + '»', value: uttName(r, u).startsWith('Hablante ') ? '' : uttName(r, u), buttons: [{label: 'Solo esta frase', cls: 'primary'}, {label: 'Todo el hablante ' + u.s}, {label: 'Deshacer corrección'}, {label: 'Cancelar'}]});
@@ -581,6 +595,24 @@ const recText = r => `# ${r.title} — ${fmtD(r.date)}\n` + (r.utt || []).map(u 
 const copy = async (text, msg) => { try { await navigator.clipboard.writeText(text); toast(msg); } catch { toast('No se pudo copiar'); } };
 $('r-copy').onclick = () => copy(recText(cur()), 'Transcripción copiada');
 $('r-exp').onclick = () => exportRecs([cur()]);
+$('r-sel').onclick = () => { selMode = !selMode; sel = new Set(); renderRec(); if (selMode) toast('Toca las frases que quieras asignar'); };
+$('sel-x').onclick = () => { selMode = false; sel = new Set(); renderRec(); };
+$('sel-as').onclick = async () => {
+  if (!sel.size) return toast('Selecciona al menos una frase');
+  const r = cur();
+  const {i, value} = await ask({title: '¿Quién dijo estas ' + sel.size + ' frases?', text: 'Escribe un nombre nuevo para añadir un hablante, o uno que ya exista.', value: '', buttons: [{label: 'Asignar', cls: 'primary'}, {label: 'Cancelar'}]});
+  if (i !== 0 || !value) return;
+  for (const k of sel) r.utt[k].o = value;
+  r.dirty = true; await putRec(r); await reload(); selMode = false; sel = new Set(); renderRec(); toast('Frases asignadas a ' + value);
+};
+$('r-redo').onclick = async () => {
+  const r = cur();
+  const {i, value} = await ask({title: '¿Cuántas personas hablan?', text: 'Se vuelve a enviar el audio a AssemblyAI (unos céntimos). Se perderán los nombres puestos en esta grabación.', value: r.spk ? String(r.spk.n) : '', buttons: [{label: 'Al menos ese número', cls: 'primary'}, {label: 'Exactamente ese número'}, {label: 'Cancelar'}]});
+  if (i !== 0 && i !== 1) return;
+  const n = parseInt(value, 10); if (!(n >= 1 && n <= 10)) return toast('Escribe un número del 1 al 10');
+  r.spk = {n, exact: i === 1}; r.names = {}; r.utt = []; r.tid = null; r.status = 'uploading'; delete r.error; r.dirty = true;
+  await putRec(r); await reload(); renderRec(); process(r.id);
+};
 $('r-dropaudio').onclick = async () => {
   const {i} = await ask({title: '¿Borrar el audio?', text: 'La transcripción se conserva. El audio no se puede recuperar.', buttons: [{label: 'Borrar audio', cls: 'danger'}, {label: 'Cancelar'}]});
   if (i !== 0) return; await dropAudio(curId); if (audioURL) URL.revokeObjectURL(audioURL); audioURL = null; $('player').classList.add('hidden'); $('player').removeAttribute('src'); renderRec();
@@ -632,7 +664,7 @@ $('plist').onclick = async e => {
 /* ---------- ajustes y copias ---------- */
 const renderSet = async () => {
   const c = cfg();
-  $('s-key').value = c.key; $('s-srv').value = c.srv; $('s-url').value = c.url; $('s-lang').value = c.lang; $('s-n').value = c.n;
+  $('s-key').value = c.key; $('s-srv').value = c.srv; $('s-url').value = c.url; $('s-lang').value = c.lang;
   $('s-url').classList.toggle('hidden', c.srv !== 'custom');
   const n = exportPending().length; $('x-status').textContent = n ? n + ' sin exportar' : 'Todo exportado';
   $('o-drop').checked = ls.get('drop', '1') === '1'; $('o-auto').checked = ls.get('auto', '') === '1'; $('o-url').textContent = location.origin + location.pathname + '?grabar=1';
@@ -645,7 +677,7 @@ $('x-all').onclick = () => exportRecs(RECS.filter(r => r.status === 'done'));
 $('o-drop').onchange = () => { ls.set('drop', $('o-drop').checked ? '1' : '0'); toast($('o-drop').checked ? 'El audio se borrará al etiquetar' : 'El audio se conservará'); };
 $('o-auto').onchange = () => { ls.set('auto', $('o-auto').checked ? '1' : ''); toast($('o-auto').checked ? 'Oído empezará a grabar al abrirse' : 'Grabación al abrir desactivada'); };
 $('s-srv').onchange = () => $('s-url').classList.toggle('hidden', $('s-srv').value !== 'custom');
-$('s-save').onclick = () => { ls.set('key', $('s-key').value.trim()); ls.set('srv', $('s-srv').value); ls.set('url', $('s-url').value.trim()); ls.set('lang', $('s-lang').value); ls.set('n', $('s-n').value); toast('Ajustes guardados'); renderSet(); try { navigator.storage.persist(); } catch {} };
+$('s-save').onclick = () => { ls.set('key', $('s-key').value.trim()); ls.set('srv', $('s-srv').value); ls.set('url', $('s-url').value.trim()); ls.set('lang', $('s-lang').value); toast('Ajustes guardados'); renderSet(); try { navigator.storage.persist(); } catch {} };
 const b64 = blob => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
 $('b-exp').onclick = async () => {
   toast('Preparando copia…');
