@@ -88,6 +88,13 @@ mark{background:var(--mint);color:var(--mintInk);border-radius:3px;padding:0 2px
 .card{background:var(--card);border-radius:16px;padding:16px;margin:14px 0}
 dialog{border:0;border-radius:18px;padding:20px;width:min(440px,92vw);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
+.tabs{display:flex;gap:6px;margin:22px 0 0;background:var(--card);border-radius:12px;padding:4px}
+.tabs button{flex:1;border:0;background:none;min-height:40px;font-size:15px;color:var(--mute)}
+.tabs button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.stackbtns{display:grid!important;gap:8px}
+.stackbtns button{width:100%;text-align:left}
+#black{position:fixed;inset:0;background:#000;z-index:60;display:none}
+#black.on{display:block}
 .toast{pointer-events:none;position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:90vw;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
 audio{width:100%;margin:8px 0}
@@ -114,6 +121,7 @@ audio{width:100%;margin:8px 0}
         <div class="meter" aria-hidden="true"><i id="rec-lvl"></i></div>
         <p id="rec-note" style="margin:0;font-size:14px"></p>
         <div class="row"><button id="rec-pause">Pausar</button><button class="primary" id="rec-stop" style="background:#111;color:#fff;border-color:#111">Parar</button></div>
+        <button id="rec-black" style="background:var(--mintInk);color:#fff;border:0">Modo discreto (pantalla negra)</button>
         <button id="rec-discard" style="background:none;border:0;color:var(--mintInk);text-decoration:underline">Descartar grabación</button>
       </div>
       <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.webm,.mp4">
@@ -135,6 +143,7 @@ audio{width:100%;margin:8px 0}
     <div id="drivebar" class="card hidden"></div>
     <div id="tapgo" class="card hidden" style="text-align:center"><button class="primary" id="tapgo-b" style="width:100%;min-height:96px;font-size:22px">● Toca para grabar</button><p class="note" style="margin:8px 0 0">iOS necesita un toque para abrir el micrófono.</p></div>
     <div id="nokey" class="card hidden">Falta la clave de AssemblyAI. <button id="gokey" style="margin-top:8px">Ir a Ajustes</button></div>
+    <div class="tabs" role="group"><button id="tab-p" aria-pressed="true">Pendientes</button><button id="tab-h" aria-pressed="false">Historial</button></div>
     <div id="recs"></div>
   </section>
 
@@ -183,7 +192,7 @@ audio{width:100%;margin:8px 0}
       <label for="s-lang">Idioma</label>
       <select id="s-lang"><option value="auto">Detectar automáticamente</option><option value="es">Español</option><option value="en">Inglés</option><option value="ca">Catalán</option><option value="de">Alemán</option><option value="ru">Ruso</option></select>
       <div class="bar"><button class="primary" id="s-save">Guardar</button></div>
-      <p class="note">La clave se guarda solo en este dispositivo. Oído v3.2.</p>
+      <p class="note">La clave se guarda solo en este dispositivo. Oído v3.3.</p>
     </div>
     <div class="card">
       <h3>Exportar a Google Drive</h3>
@@ -225,6 +234,7 @@ audio{width:100%;margin:8px 0}
   </form>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
+<div id="black" aria-label="Modo discreto: doble toque para salir"></div>
 
 <script>
 {
@@ -271,16 +281,18 @@ const spkName = (r, label) => (r.names && r.names[label]) || 'Hablante ' + label
 const uttName = (r, u) => u.o || spkName(r, u.s);
 const isNamed = (r, label) => !!(r.names && r.names[label]);
 const people = () => { const m = new Map(); for (const r of RECS) for (const u of r.utt || []) { const nm = u.o || (r.names || {})[u.s]; if (!nm) continue; const p = m.get(nm) || {n: 0, recs: new Set()}; p.n++; p.recs.add(r.id); m.set(nm, p); } return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es')); };
-const colorOf = (r, label) => { const labels = [...new Set((r.utt || []).map(u => u.s))].sort(); const i = labels.indexOf(label); return COLORS[(i < 0 ? 7 : i) % COLORS.length]; };
+const nameColors = r => { const m = new Map(); const labels = [...new Set((r.utt || []).map(u => u.s))].sort(); for (const l of labels) { const n = spkName(r, l); if (!m.has(n)) m.set(n, COLORS[m.size % 7]); } for (const u of r.utt || []) if (u.o && !m.has(u.o)) m.set(u.o, COLORS[m.size % 7]); return m; };
+const colorFor = (r, name, m = nameColors(r)) => m.get(name) || COLORS[7];
 
 /* ---------- diálogo ---------- */
-const ask = ({title, text = '', value = null, buttons}) => new Promise(res => {
+const ask = ({title, text = '', value = null, buttons, stack = false}) => new Promise(res => {
   const d = $('dlg');
   $('dlg-h').textContent = title; $('dlg-p').textContent = text;
   $('dlg-in').classList.toggle('hidden', value === null);
   $('dlg-name').value = value ?? '';
   $('names').innerHTML = people().map(([n]) => `<option value="${esc(n)}">`).join('');
-  $('dlg-btns').innerHTML = buttons.map((b, i) => `<button value="${i}" class="${b.cls || ''}">${esc(b.label)}</button>`).join('');
+  $('dlg-btns').classList.toggle('stackbtns', !!stack);
+  $('dlg-btns').innerHTML = buttons.map((b, i) => `<button value="${i}" class="${b.cls || ''}"${b.bg ? ` style="background:${b.bg};color:${b.fg};border-color:${b.bg}"` : ''}>${esc(b.label)}</button>`).join('');
   d.onclose = () => { const i = d.returnValue === '' ? -1 : +d.returnValue; res({i, value: $('dlg-name').value.trim()}); };
   d.returnValue = ''; d.showModal();
   if (value !== null) setTimeout(() => $('dlg-name').focus(), 50);
@@ -299,14 +311,20 @@ const show = v => {
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
 
 /* ---------- inicio ---------- */
+let homeTab = 'p';
+const inHistory = r => r.status === 'done' && r.exportedAt && !r.dirty;
 let pendingFile = null, pendingSid = null, pendingTime = '';
 const statusPill = r => r.status === 'done' ? '' : r.status === 'error' ? '<span class="pill err">Error</span>' : `<span class="pill run">${r.status === 'uploading' ? 'Subiendo' : 'Transcribiendo'}</span>`;
 const renderHome = () => {
   $('nokey').classList.toggle('hidden', !!cfg().key);
   renderDriveBar();
-  if (!RECS.length) { $('recs').innerHTML = '<p class="empty">Aún no hay grabaciones.</p>'; return; }
+  const hist = RECS.filter(inHistory), pend = RECS.filter(r => !inHistory(r));
+  $('tab-p').textContent = 'Pendientes' + (pend.length ? ' (' + pend.length + ')' : ''); $('tab-h').textContent = 'Historial' + (hist.length ? ' (' + hist.length + ')' : '');
+  $('tab-p').setAttribute('aria-pressed', String(homeTab === 'p')); $('tab-h').setAttribute('aria-pressed', String(homeTab === 'h'));
+  const list = homeTab === 'p' ? pend : hist;
+  if (!list.length) { $('recs').innerHTML = `<p class="empty">${homeTab === 'p' ? 'Nada pendiente. Lo exportado a Drive está en Historial.' : 'Aún no has exportado nada a Drive.'}</p>`; return; }
   let html = '', month = '';
-  for (const r of RECS) {
+  for (const r of list) {
     const m = new Date(r.date + 'T12:00').toLocaleDateString('es-ES', {month: 'long', year: 'numeric'});
     if (m !== month) { html += `<div class="month">${esc(m.charAt(0).toUpperCase() + m.slice(1))}</div>`; month = m; }
     const spk = [...new Set((r.utt || []).map(u => uttName(r, u)))];
@@ -314,6 +332,8 @@ const renderHome = () => {
   }
   $('recs').innerHTML = html;
 };
+$('tab-p').onclick = () => { homeTab = 'p'; renderHome(); };
+$('tab-h').onclick = () => { homeTab = 'h'; renderHome(); };
 $('recs').onclick = e => { const it = e.target.closest('.item'); if (it) openRec(it.dataset.id); };
 $('gokey').onclick = () => show('set');
 $('file').onchange = () => {
@@ -343,7 +363,7 @@ let R = null;
 const pickMime = () => { if (!window.MediaRecorder) return null; for (const m of ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm']) if (MediaRecorder.isTypeSupported(m)) return m; return ''; };
 const extOf = m => /mp4|m4a|aac/.test(m) ? 'm4a' : /webm/.test(m) ? 'webm' : /ogg/.test(m) ? 'ogg' : 'm4a';
 const recTitle = d => 'Grabación ' + d.toLocaleDateString('es-ES', {day: 'numeric', month: 'short'}) + ' ' + d.toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'});
-const elapsed = () => !R ? 0 : R.acc + (R.paused ? 0 : Date.now() - R.since);
+const elapsed = () => !R ? 0 : Math.max(0, R.acc + (R.paused ? 0 : Date.now() - R.since) - (R.lost || 0) - (R.hiddenAt && !R.paused ? Date.now() - R.hiddenAt : 0));
 const lockScreen = async () => { try { if ('wakeLock' in navigator) { R.wake = await navigator.wakeLock.request('screen'); R.wake.addEventListener('release', () => { if (R) R.wake = null; showNote(); }); } } catch (e) { R.wake = null; } showNote(); };
 const showNote = () => { if (!R) return; $('rec-note').textContent = R.warn || (R.wake ? 'La pantalla se mantendrá encendida. No salgas de Oído mientras grabas.' : 'Mantén la pantalla encendida y Oído abierto mientras grabas.'); };
 const setRecUI = on => { $('recpanel').classList.toggle('hidden', !on); $('acts').classList.toggle('hidden', on); $('drop-p').classList.toggle('hidden', on); document.querySelector('#drop h2').classList.toggle('hidden', on); };
@@ -371,19 +391,22 @@ const startRec = async auto => {
 };
 $('rec-start').onclick = () => startRec(false);
 $('tapgo-b').onclick = () => startRec(false);
+let lastTap = 0;
+$('rec-black').onclick = () => { if (!R) return; $('black').classList.add('on'); toast('Modo discreto: doble toque para salir. Baja el brillo al mínimo.'); };
+$('black').addEventListener('click', () => { const t = Date.now(); if (t - lastTap < 400) $('black').classList.remove('on'); lastTap = t; });
 $('rec-pause').onclick = () => {
   if (!R) return;
   if (!R.paused) { R.mr.pause(); R.acc += Date.now() - R.since; R.paused = true; $('rec-pause').textContent = 'Reanudar'; $('rec-state').textContent = 'En pausa'; $('recpanel').classList.add('paused'); }
   else { R.mr.resume(); R.since = Date.now(); R.paused = false; $('rec-pause').textContent = 'Pausar'; $('rec-state').textContent = 'Grabando'; $('recpanel').classList.remove('paused'); }
   tick();
 };
-$('rec-stop').onclick = () => { if (R && R.mr.state !== 'inactive') { R.acc = elapsed(); R.paused = true; R.mr.stop(); } };
+$('rec-stop').onclick = () => { if (R && R.mr.state !== 'inactive') { R.acc = elapsed(); R.lost = 0; R.paused = true; R.mr.stop(); } };
 $('rec-discard').onclick = async () => {
   if (!R) return;
   const {i} = await ask({title: '¿Descartar la grabación?', text: 'Se perderá lo grabado hasta ahora.', buttons: [{label: 'Descartar', cls: 'danger'}, {label: 'Seguir grabando'}]});
   if (i !== 0 || !R) return; R.discard = true; if (R.mr.state !== 'inactive') R.mr.stop(); else finishRec();
 };
-const releaseRec = () => { if (!R) return; clearInterval(R.timer); cancelAnimationFrame(R.raf); try { R.stream.getTracks().forEach(t => t.stop()); } catch {} try { R.ac && R.ac.close(); } catch {} try { R.wake && R.wake.release(); } catch {} };
+const releaseRec = () => { if (!R) return; $('black').classList.remove('on'); clearInterval(R.timer); cancelAnimationFrame(R.raf); try { R.stream.getTracks().forEach(t => t.stop()); } catch {} try { R.ac && R.ac.close(); } catch {} try { R.wake && R.wake.release(); } catch {} };
 const finishRec = async () => {
   if (!R || R.done) return; R.done = true;
   const r = R; releaseRec(); R = null; setRecUI(false);
@@ -394,12 +417,13 @@ const finishRec = async () => {
   pendingSid = r.sid;
   showPending(new File([blob], title + '.' + extOf(r.mime), {type: blob.type}), title, ymd(r.start), hhmm(r.start));
   if (r.interrupted) toast('La grabación se cortó (llamada o salida de la app). Se ha guardado hasta ese punto.');
+  else if (r.gaps > 1500) toast('Ojo: faltan ' + fmtT(r.gaps) + ' de audio de cuando la pantalla estuvo apagada');
 };
 document.addEventListener('visibilitychange', () => {
   if (!R) return;
-  if (document.visibilityState === 'hidden') R.hiddenAt = Date.now();
+  if (document.visibilityState === 'hidden') { R.hiddenAt = Date.now(); $('black').classList.remove('on'); }
   else {
-    if (R.hiddenAt) { const s = Math.round((Date.now() - R.hiddenAt) / 1000); if (s > 2) { R.warn = 'Saliste de Oído ' + s + ' s durante la grabación: puede faltar audio de ese rato.'; } R.hiddenAt = null; }
+    if (R.hiddenAt) { const gap = Date.now() - R.hiddenAt; if (!R.paused) R.lost = (R.lost || 0) + gap; R.gaps = (R.gaps || 0) + gap; R.hiddenAt = null; if (gap > 1500) { R.warn = 'Con la pantalla apagada o fuera de Oído no se graba: se han perdido ' + fmtT(R.gaps) + '. Usa el modo discreto.'; toast('No se grabó mientras la pantalla estuvo apagada (' + fmtT(gap) + ')'); } }
     if (!R.wake) lockScreen(); else showNote();
   }
 });
@@ -566,8 +590,9 @@ const renderRec = (hitIndex = null) => {
   $('r-sel').classList.toggle('hidden', r.status !== 'done'); $('r-sel').textContent = selMode ? 'Terminar selección' : 'Seleccionar frases';
   $('selbar').classList.toggle('hidden', !selMode); $('sel-n').textContent = sel.size + (sel.size === 1 ? ' frase seleccionada' : ' frases seleccionadas');
   const labels = [...new Set((r.utt || []).map(u => u.s))].sort();
-  $('r-spk').innerHTML = labels.map(l => { const [bg, fg] = colorOf(r, l); const n = (r.utt || []).filter(u => u.s === l && !u.o).length; return `<button class="chip" data-l="${esc(l)}" style="background:${bg};color:${fg}">${esc(spkName(r, l))}${isNamed(r, l) ? '' : ' ✎'} <span style="opacity:.6;font-weight:500">${n}</span></button>`; }).join('');
-  $('r-utt').innerHTML = (r.utt || []).map((u, i) => { const [bg, fg] = u.o ? COLORS[7] : colorOf(r, u.s); return `<div class="utt${i === hitIndex ? ' hit' : ''}${sel.has(i) ? ' sel' : ''}" id="u${i}" data-i="${i}"><button class="who" data-i="${i}"><span style="background:${bg};color:${fg};border-radius:99px;padding:2px 10px">${esc(uttName(r, u))}</span></button><button class="ts" data-a="${u.a}">${fmtT(u.a)}</button><p class="tx">${esc(u.t)}</p></div>`; }).join('');
+  const cmap = nameColors(r);
+  $('r-spk').innerHTML = labels.map(l => { const [bg, fg] = colorFor(r, spkName(r, l), cmap); const n = (r.utt || []).filter(u => u.s === l && !u.o).length; return `<button class="chip" data-l="${esc(l)}" style="background:${bg};color:${fg}">${esc(spkName(r, l))}${isNamed(r, l) ? '' : ' ✎'} <span style="opacity:.6;font-weight:500">${n}</span></button>`; }).join('');
+  $('r-utt').innerHTML = (r.utt || []).map((u, i) => { const [bg, fg] = colorFor(r, uttName(r, u), cmap); return `<div class="utt${i === hitIndex ? ' hit' : ''}${sel.has(i) ? ' sel' : ''}" id="u${i}" data-i="${i}"><button class="who" data-i="${i}"><span style="background:${bg};color:${fg};border-radius:99px;padding:2px 10px">${esc(uttName(r, u))}</span></button><button class="ts" data-a="${u.a}">${fmtT(u.a)}</button><p class="tx">${esc(u.t)}</p></div>`; }).join('');
   if (hitIndex !== null) setTimeout(() => $('u' + hitIndex)?.scrollIntoView({block: 'center'}), 60);
 };
 $('back').onclick = () => show('home');
@@ -586,9 +611,17 @@ $('r-utt').onclick = async e => {
   if (ts) { const p = $('player'); if (!audioURL) return; p.currentTime = +ts.dataset.a / 1000; p.play().catch(() => {}); return; }
   if (selMode) { const d = e.target.closest('.utt'); if (!d) return; const i = +d.dataset.i; sel.has(i) ? sel.delete(i) : sel.add(i); renderRec(); return; }
   const w = e.target.closest('.who'); if (!w) return;
-  const r = cur(), u = r.utt[+w.dataset.i];
-  const {i, value} = await ask({title: '¿Quién dijo esta frase?', text: '«' + u.t.slice(0, 140) + (u.t.length > 140 ? '…' : '') + '»', value: uttName(r, u).startsWith('Hablante ') ? '' : uttName(r, u), buttons: [{label: 'Solo esta frase', cls: 'primary'}, {label: 'Todo el hablante ' + u.s}, {label: 'Deshacer corrección'}, {label: 'Cancelar'}]});
-  if (i === 0 && value) u.o = value; else if (i === 1 && value) { r.names[u.s] = value; delete u.o; } else if (i === 2) delete u.o; else return;
+  const r = cur(), u = r.utt[+w.dataset.i], cmap = nameColors(r);
+  const inRec = [...cmap.keys()], others = people().map(([n]) => n).filter(n => !cmap.has(n)).slice(0, 6);
+  const opts = inRec.concat(others);
+  const btns = opts.map(n => { const [bg, fg] = cmap.get(n) || COLORS[7]; return {label: n + (n === uttName(r, u) ? '  ✓' : ''), bg, fg}; });
+  btns.push({label: 'Nombre nuevo…'}, {label: 'Cancelar'});
+  const {i} = await ask({title: '¿Quién dijo esta frase?', text: '«' + u.t.slice(0, 120) + (u.t.length > 120 ? '…' : '') + '»', buttons: btns, stack: true});
+  if (i < 0 || i === btns.length - 1) return;
+  let name;
+  if (i === btns.length - 2) { const res = await ask({title: 'Nombre nuevo', text: 'Solo para esta frase.', value: '', buttons: [{label: 'Asignar', cls: 'primary'}, {label: 'Cancelar'}]}); if (res.i !== 0 || !res.value) return; name = res.value; }
+  else name = opts[i];
+  if (name === spkName(r, u.s)) delete u.o; else u.o = name;
   r.dirty = true; await putRec(r); await reload(); renderRec();
 };
 const recText = r => `# ${r.title} — ${fmtD(r.date)}\n` + (r.utt || []).map(u => `[${fmtT(u.a)}] ${uttName(r, u)}: ${u.t}`).join('\n');
